@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VIP 라운지 주문 현황판</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --primary-bg: #1a252f;      /* 딥 네이비 배경 */
+            --card-bg: #ffffff;         /* 카드 배경 */
+            --accent-gold: #c5a059;     /* 앤틱 골드 포인트 */
+            --text-dark: #333333;
+            --text-light: #f4f4f4;
+            --alert-red: #e74c3c;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--primary-bg);
+            margin: 0;
+            padding: 20px;
+            color: var(--text-light);
+            min-height: 100vh;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.8rem;
+            color: var(--accent-gold);
+            font-weight: 700;
+        }
+
+        header span {
+            font-size: 0.9rem;
+            opacity: 0.7;
+        }
+
+        /* 그리드 레이아웃 */
+        .order-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 25px;
+        }
+
+        /* 주문 카드 스타일 */
+        .order-card {
+            background-color: var(--card-bg);
+            color: var(--text-dark);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            position: relative;
+            animation: slideUp 0.5s ease-out;
+            border-top: 5px solid var(--accent-gold);
+            display: flex;
+            flex-direction: column;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .card-header {
+            padding: 20px 20px 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #eee;
+        }
+
+        .room-name {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--primary-bg);
+        }
+
+        .time-badge {
+            background-color: #f0f0f0;
+            color: #666;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .card-body {
+            padding: 20px;
+            flex-grow: 1;
+        }
+
+        .menu-item {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 5px;
+            color: #222;
+        }
+
+        .options {
+            color: #666;
+            font-size: 0.95rem;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .request-box {
+            background-color: #fff4e6;
+            border-left: 4px solid #ff9800;
+            padding: 10px;
+            font-size: 0.9rem;
+            color: #d35400;
+            margin-top: 15px;
+            border-radius: 4px;
+        }
+
+        .card-footer {
+            padding: 15px 20px;
+            background-color: #f9f9f9;
+            border-top: 1px solid #eee;
+        }
+
+        .complete-btn {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary-bg);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .complete-btn:hover {
+            background-color: #2c3e50;
+        }
+
+        /* 대기 주문 없을 때 */
+        .empty-state {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 100px 0;
+            color: rgba(255,255,255,0.3);
+        }
+        .empty-state i {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1><i class="fas fa-clipboard-list"></i> ORDER STATUS</h1>
+        <span id="current-clock">Loading...</span>
+    </header>
+
+    <div id="orders-container" class="order-container">
+        </div>
+
+    <script>
+        // 시계 기능
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('current-clock').innerText = now.toLocaleDateString() + " " + now.toLocaleTimeString();
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Firebase 설정 (기존과 동일)
+        const firebaseConfig = {
+            apiKey: "AIzaSyApkN572GJrTpHt19yrVafEKqf3ZprTE64",
+            authDomain: "iiacprotocol-a9b4f.firebaseapp.com",
+            databaseURL: "https://iiacprotocol-a9b4f-default-rtdb.firebaseio.com",
+            projectId: "iiacprotocol-a9b4f",
+            storageBucket: "iiacprotocol-a9b4f.firebasestorage.app",
+            messagingSenderId: "210392744166",
+            appId: "1:210392744166:web:2bbf434a6deaf184c4fb27",
+            measurementId: "G-C2LMG000J7"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const ordersRef = database.ref('vip_orders'); 
+        const ordersContainer = document.getElementById('orders-container');
+
+        // 주문 감시 (Realtime Listener)
+        ordersRef.on('value', (snapshot) => {
+            ordersContainer.innerHTML = ''; // 초기화
+            const orders = [];
+
+            snapshot.forEach((childSnapshot) => {
+                orders.push({
+                    key: childSnapshot.key,
+                    ...childSnapshot.val()
+                });
+            });
+
+            // '대기' 상태만 필터링하고 오래된 순서대로 정렬
+            const pendingOrders = orders
+                .filter(order => order.status === '대기')
+                .sort((a, b) => a.timestamp - b.timestamp);
+
+            if (pendingOrders.length === 0) {
+                ordersContainer.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-check-circle"></i>
+                        <h3>현재 대기 중인 주문이 없습니다.</h3>
+                    </div>`;
+                return;
+            }
+
+            pendingOrders.forEach(order => {
+                const card = createOrderCard(order);
+                ordersContainer.appendChild(card);
+            });
+        });
+
+        function createOrderCard(order) {
+            const card = document.createElement('div');
+            card.className = 'order-card';
+            
+            // 시간 계산
+            const date = new Date(order.timestamp);
+            const timeString = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            
+            // 요청사항 HTML 처리
+            const requestHtml = order.request_message 
+                ? `<div class="request-box"><i class="fas fa-bell"></i> ${order.request_message}</div>` 
+                : '';
+
+            card.innerHTML = `
+                <div class="card-header">
+                    <div class="room-name">${order.room}</div>
+                    <div class="time-badge"><i class="far fa-clock"></i> ${timeString} 접수</div>
+                </div>
+                <div class="card-body">
+                    <div class="menu-item">${order.menu} <span style="color:var(--accent-gold);">${order.quantity}잔</span></div>
+                    <span class="options"><i class="fas fa-sliders-h"></i> ${order.options}</span>
+                    ${requestHtml}
+                </div>
+                <div class="card-footer">
+                    <button class="complete-btn" onclick="completeOrder('${order.key}', '${order.room}', '${order.menu}')">
+                        <i class="fas fa-check"></i> 제조/서빙 완료
+                    </button>
+                </div>
+            `;
+            return card;
+        }
+
+        // 완료 처리 함수
+        function completeOrder(key, room, menu) {
+            Swal.fire({
+                title: '주문 완료 처리',
+                text: `${room} - ${menu} 서빙을 완료하시겠습니까?`,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#1a252f',
+                cancelButtonColor: '#d33',
+                confirmButtonText: '네, 완료합니다',
+                cancelButtonText: '취소'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    // Firebase 업데이트
+                    ordersRef.child(key).update({
+                        status: '완료',
+                        completedAt: Date.now()
+                    })
+                    .then(() => {
+                        const Toast = Swal.mixin({
+                            toast: true,
+                            position: 'top-end',
+                            showConfirmButton: false,
+                            timer: 3000,
+                            timerProgressBar: true
+                        });
+                        Toast.fire({
+                            icon: 'success',
+                            title: '완료 처리되었습니다.'
+                        });
+                    });
+                }
+            });
+        }
+    </script>
+</body>
+</html>

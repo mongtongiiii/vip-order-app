@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>귀빈실 음료 주문 서비스</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --primary-color: #1a252f; /* 딥 네이비 */
+            --accent-color: #c5a059;  /* 앤틱 골드 */
+            --bg-color: #f4f4f4;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--text-color);
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            width: 100%;
+            max-width: 500px;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            border-top: 5px solid var(--accent-color);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        header h2 {
+            margin: 0;
+            color: var(--primary-color);
+            font-weight: 700;
+            font-size: 1.5rem;
+        }
+
+        header p {
+            color: #666;
+            font-size: 0.9rem;
+            margin-top: 5px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--primary-color);
+            font-size: 0.95rem;
+        }
+
+        select, input, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+            box-sizing: border-box; /* padding 포함 크기 계산 */
+            transition: border-color 0.3s;
+            background-color: #fafafa;
+        }
+
+        select:focus, input:focus, textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            background-color: #fff;
+            box-shadow: 0 0 0 3px rgba(197, 160, 89, 0.1);
+        }
+
+        .row {
+            display: flex;
+            gap: 15px;
+        }
+
+        .col {
+            flex: 1;
+        }
+
+        .divider {
+            height: 1px;
+            background-color: #eee;
+            margin: 25px 0;
+            position: relative;
+        }
+
+        .divider span {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: var(--card-bg);
+            padding: 0 10px;
+            color: #999;
+            font-size: 0.8rem;
+        }
+
+        button.submit-btn {
+            width: 100%;
+            padding: 15px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+            margin-top: 10px;
+        }
+
+        button.submit-btn:hover {
+            background-color: #2c3e50;
+        }
+
+        button.submit-btn:active {
+            transform: scale(0.98);
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin-top: 10px;
+            color: var(--accent-color);
+        }
+
+        /* 옵션 섹션 스타일링 */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h2><i class="fas fa-mug-hot" style="color: var(--accent-color);"></i> VIP Lounge</h2>
+            <p>귀빈실 음료 주문 서비스</p>
+        </header>
+
+        <div class="form-group">
+            <label for="room"><i class="fas fa-door-open"></i> 귀빈실 룸 선택</label>
+            <select id="room">
+                <option value="" disabled selected>룸을 선택해주세요</option>
+                <option value="동백">동백 (Dongbaek)</option>
+                <option value="산수유">산수유 (Sansuyu)</option>
+                <option value="코스모스">코스모스 (Cosmos)</option>
+                <option value="백합">백합 (Lily)</option>
+                <option value="목련">목련 (Magnolia)</option>
+            </select>
+        </div>
+
+        <div class="divider"><span>MENU</span></div>
+
+        <div class="row">
+            <div class="col" style="flex: 2;">
+                <div class="form-group">
+                    <label for="menu">메뉴</label>
+                    <select id="menu">
+                        <option value="아메리카노">아메리카노</option>
+                        <option value="녹차">녹차</option>
+                        <option value="카모마일티">카모마일티</option>
+                        <option value="탄산수">탄산수</option>
+                        <option value="오미자차">오미자차</option>
+                    </select>
+                </div>
+            </div>
+            <div class="col">
+                <div class="form-group">
+                    <label for="quantity">수량</label>
+                    <input type="number" id="quantity" value="1" min="1">
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>세부 옵션</label>
+            <div class="options-grid">
+                <select id="temp_option">
+                    <option value="" disabled selected>온도 (필수)</option>
+                    <option value="HOT">HOT (따뜻하게)</option>
+                    <option value="ICE">ICE (차갑게)</option>
+                    <option value="상관없음">상관없음</option>
+                </select>
+
+                <select id="shot_option">
+                    <option value="">샷 (기본)</option>
+                    <option value="샷추가">샷 추가</option>
+                    <option value="샷빼고">연하게</option>
+                </select>
+
+                <select id="etc_option" style="grid-column: span 2;">
+                    <option value="">기타 옵션 (선택)</option>
+                    <option value="시럽추가">시럽 추가</option>
+                    <option value="우유변경">우유 변경</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="request_message"><i class="fas fa-comment-dots"></i> 추가 요청 사항</label>
+            <textarea id="request_message" rows="2" placeholder="예: 회의 중이니 노크 후 들어와주세요."></textarea>
+        </div>
+
+        <button onclick="submitOrder()" class="submit-btn">주문 전송하기</button>
+        <div id="loading-spinner" class="loading">
+            <i class="fas fa-spinner fa-spin"></i> 전송 중입니다...
+        </div>
+    </div>
+
+    <script>
+        // Firebase 설정 (기존 정보 유지)
+        const firebaseConfig = {
+            apiKey: "AIzaSyApkN572GJrTpHt19yrVafEKqf3ZprTE64",
+            authDomain: "iiacprotocol-a9b4f.firebaseapp.com",
+            databaseURL: "https://iiacprotocol-a9b4f-default-rtdb.firebaseio.com",
+            projectId: "iiacprotocol-a9b4f",
+            storageBucket: "iiacprotocol-a9b4f.firebasestorage.app",
+            messagingSenderId: "210392744166",
+            appId: "1:210392744166:web:2bbf434a6deaf184c4fb27",
+            measurementId: "G-C2LMG000J7"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const ordersRef = database.ref('vip_orders'); 
+
+        function submitOrder() {
+            // UI 요소 가져오기
+            const room = document.getElementById('room').value; 
+            const menu = document.getElementById('menu').value;
+            const quantity = parseInt(document.getElementById('quantity').value) || 1;
+            const temp_opt = document.getElementById('temp_option').value;
+            const shot_opt = document.getElementById('shot_option').value;
+            const etc_opt = document.getElementById('etc_option').value;
+            const request_message = document.getElementById('request_message').value.trim();
+            const btn = document.querySelector('.submit-btn');
+            const loader = document.getElementById('loading-spinner');
+
+            // 필수 입력 검증 (SweetAlert 사용)
+            if (!room) {
+                Swal.fire({ icon: 'warning', title: '룸을 선택해주세요', text: '주문할 귀빈실 위치가 필요합니다.', confirmButtonColor: '#1a252f' });
+                return;
+            }
+            if (!temp_opt) {
+                Swal.fire({ icon: 'warning', title: '온도를 선택해주세요', text: 'HOT 또는 ICE를 선택해야 합니다.', confirmButtonColor: '#1a252f' });
+                return;
+            }
+            if (quantity < 1) {
+                Swal.fire({ icon: 'warning', title: '수량 확인', text: '수량은 1잔 이상이어야 합니다.', confirmButtonColor: '#1a252f' });
+                return;
+            }
+
+            // UI 로딩 상태 변경
+            btn.disabled = true;
+            btn.style.opacity = '0.7';
+            loader.style.display = 'block';
+
+            // 옵션 문자열 결합
+            const selectedOptions = [temp_opt, shot_opt, etc_opt].filter(v => v !== '' && v !== '온도 선택');
+            const options = selectedOptions.length > 0 ? selectedOptions.join(', ') : '기본';
+
+            // Firebase 전송
+            ordersRef.push({
+                room: room,
+                menu: menu,
+                quantity: quantity, 
+                options: options, 
+                status: '대기',
+                timestamp: Date.now(),
+                request_message: request_message 
+            })
+            .then(() => {
+                // 성공 알림 (SweetAlert)
+                Swal.fire({
+                    icon: 'success',
+                    title: '주문 접수 완료',
+                    html: `<b>${room}</b><br>${menu} ${quantity}잔<br><small>(${options})</small>`,
+                    confirmButtonColor: '#c5a059',
+                    confirmButtonText: '확인'
+                });
+                
+                // 폼 초기화
+                document.getElementById('room').value = '';
+                document.getElementById('menu').value = '아메리카노';
+                document.getElementById('quantity').value = '1';
+                document.getElementById('temp_option').value = '';
+                document.getElementById('shot_option').value = '';
+                document.getElementById('etc_option').value = '';
+                document.getElementById('request_message').value = '';
+            })
+            .catch((error) => {
+                Swal.fire({
+                    icon: 'error',
+                    title: '전송 실패',
+                    text: error.message,
+                    confirmButtonColor: '#d33'
+                });
+            })
+            .finally(() => {
+                // UI 상태 복구
+                btn.disabled = false;
+                btn.style.opacity = '1';
+                loader.style.display = 'none';
+            });
+        }
+    </script>
+</body>
+</html>
